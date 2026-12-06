@@ -2733,7 +2733,10 @@ pre[class*=language-].line-numbers>code {
 .fc-card-body .play-player-wrapper.vc-portrait {
     aspect-ratio: var(--vc-video-ratio, 0.5625);
     max-width: calc(280px * var(--vc-video-ratio, 0.5625));
-    @media (max-width: 768px) {
+}
+
+@media (max-width: 768px) {
+    .fc-card-body .play-player-wrapper.vc-portrait {
         max-height: 200px;
     }
 }
@@ -2862,4 +2865,69 @@ pre[class*=language-].line-numbers>code {
 
 .fc-video.vc-sticky .vc-sticky-close {
     display: flex;
+}
+
+/* ============ 代码块左侧装饰固定：三点与行号放在不随横向滚动的 code-toolbar 容器层 ============ */
+
+/* 1. 隐藏 pre 自身的三点（pre 是滚动容器，三点会跟随滚动移动） */
+.fc-detail-text pre[class*=language-]::before,
+.fc-text pre[class*=language-]::before {
+    content: none !important;
+}
+
+/* 2. 在不滚动的外层容器 div.code-toolbar 上重建三点 */
+.fc-detail-text div.code-toolbar::before,
+.fc-text div.code-toolbar::before {
+    content: "" !important;
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #ff5f56;
+    box-shadow: 20px 0 0 #ffbd2e, 40px 0 0 #27c93f;
+    z-index: 3;
+    pointer-events: none;
+}
+
+/* 3. 左侧渐变遮罩背景：行号区域有底色，向右侧渐隐 */
+.fc-detail-text div.code-toolbar::after,
+.fc-text div.code-toolbar::after {
+    content: "" !important;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 62px;
+    height: calc(100% - 8px);
+    background: var(--fgxys);
+    border-radius: 9px 0 0 9px;
+    z-index: 1;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 50px, transparent 62px);
+    mask-image: linear-gradient(to right, #000 0, #000 50px, transparent 62px);
+}
+
+/* 4. code-toolbar 作为新的定位上下文 */
+div.code-toolbar {
+    counter-reset: linenumber;
+}
+
+/* 5. 行号重新定位到 div.code-toolbar 上（水平固定，垂直跟随滚动由 JS 处理） */
+.fc-detail-text div.code-toolbar > .line-numbers-rows,
+.fc-text div.code-toolbar > .line-numbers-rows {
+    position: absolute !important;
+    left: 15px !important;
+    top: 40px !important;
+    width: 32px !important;
+    padding-right: 8px !important;
+    text-align: right !important;
+    border-right: 1px solid rgba(255, 255, 255, .1) !important;
+    background: transparent !important;
+    z-index: 2;
+    font-size: 12.5px;
+    line-height: 20px;
+    letter-spacing: -1px;
+    pointer-events: none;
+    user-select: none;
 }

@@ -2556,6 +2556,8 @@
                         if (typeof window.fcInitMedia === 'function') window.fcInitMedia();
                         // 新卡片节点已并入 document，全文扫描即可（已有语言标注的会跳过）
                         fcAutoDetectCode(document);
+                        // 修复新卡片内代码块的装饰固定（三点 + 行号）
+                        fcFixCodeBlockDecor(document);
                         // 新卡片发布时间相对化
                         fcInitTime();
                     })
@@ -2595,6 +2597,7 @@
         fcInitLikeState();
         fcEnableLineNumbers(document);
         fcAutoDetectCode(document);
+        fcFixCodeBlockDecor(document);
 
         /* 滚动锚点恢复：从详情页返回列表（URL 与离开记录匹配）时，
            先把分页内容补齐到目标高度，再滚回离开时的可视位置 */
@@ -2639,6 +2642,55 @@
             pre.classList.add('line-numbers');
             if (/(^|\s)language-\w+/.test(code.className) && !pre.querySelector('.line-numbers-rows')) {
                 Prism.highlightElement(code);
+            }
+        });
+    }
+
+    /* ============ 代码块装饰固定：三点 + 行号 ============ */
+    // Prism toolbar 插件生成 div.code-toolbar 包裹 pre；
+    // 把 .line-numbers-rows 从 pre 内移到外层 div.code-toolbar 上，
+    // 使它水平方向不跟随 pre 滚动，同时用 JS 同步垂直滚动
+    function fcFixCodeBlockDecor(root) {
+        if (!window.Prism) return;
+        root = root || document;
+
+        root.querySelectorAll('.fc-detail-text div.code-toolbar, .fc-text div.code-toolbar').forEach(function (toolbar) {
+            var pre = toolbar.querySelector('pre');
+            var rows = pre ? pre.querySelector('.line-numbers-rows') : null;
+            if (!pre || !rows) return;
+
+            // 清理外层可能残留的旧行号（highlightAllUnder 重新生成时会留下孤儿）
+            var kids = toolbar.children;
+            for (var i = kids.length - 1; i >= 0; i--) {
+                var k = kids[i];
+                if (k !== rows && String(k.className || '').indexOf('line-numbers-rows') !== -1) toolbar.removeChild(k);
+            }
+
+            // 把 .line-numbers-rows 移到 div.code-toolbar 上（与 pre 平级）
+            if (rows.parentElement !== toolbar) toolbar.appendChild(rows);
+
+            // 幂等：只绑定一次 scroll 监听（防止重复调用时事件叠加）
+            if (!pre.dataset.fcScrollBound) {
+                pre.dataset.fcScrollBound = '1';
+                pre.addEventListener('scroll', function () {
+                    var r = pre.parentElement && pre.parentElement.querySelector('.line-numbers-rows');
+                    if (r) r.style.transform = 'translateY(' + pre.scrollTop + 'px)';
+                });
+            }
+
+            // 初始同步
+            rows.style.transform = 'translateY(' + pre.scrollTop + 'px)';
+        });
+    }
+
+    // autoloader 异步高亮完成后再搬一次，保证后加载语言的代码块同样生效
+    if (window.Prism && Prism.hooks) {
+        Prism.hooks.add('complete', function (env) {
+            if (env && env.element && env.element.parentElement) {
+                var toolbar = env.element.parentElement.closest
+                    ? env.element.parentElement.closest('.code-toolbar')
+                    : null;
+                if (toolbar) fcFixCodeBlockDecor(toolbar);
             }
         });
     }
@@ -2874,6 +2926,8 @@ window.addEventListener('pagehide', function () {
                 if (window.Prism) {
                     var fcPageEl = document.querySelector('.fc-page');
                     if (fcPageEl) Prism.highlightAllUnder(fcPageEl);
+                    // highlightAllUnder 可能重新生成行号，必须在其后重新固定装饰
+                    fcFixCodeBlockDecor(fcPageEl || document);
                 }
                 if (typeof window.loadMeting === 'function') window.loadMeting();
                 if (typeof window.initVideoCollectors === 'function') window.initVideoCollectors();
