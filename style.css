@@ -2900,7 +2900,8 @@ pre[class*=language-].line-numbers>code {
     left: 0;
     width: 62px;
     height: calc(100% - 8px);
-    background: var(--fgxys);
+    /* 与代码块 Prism One Dark 底色一致，避免行号区出现色差 */
+    background: #282c34;
     border-radius: 9px 0 0 9px;
     z-index: 1;
     pointer-events: none;
